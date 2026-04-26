@@ -33,8 +33,6 @@ mle-project-challenge-2026
 │   │   ├── kc_house_data.csv  # Training data (used to fit KNN imputer)
 │   │   ├── zipcode_demographics.csv # Demographic data joined by zipcode
 │   │   └── future_unseen_examples.csv # Examples for testing the API
-│   └── utils
-│       └── loader.py          # Utility functions for loading the model
 ├── notebooks
 │   └── imputation_experiment.ipynb # DS research comparing imputation methods
 ├── requirements.txt            # Project dependencies
@@ -57,15 +55,6 @@ mle-project-challenge-2026
 ```bash
 git clone <repository-url>
 cd mle-project-challenge-2026
-```
-
-### Local Development (without Docker)
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cd src && uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
 ### Step 2: Generate Model Artifacts (First Time Only)
