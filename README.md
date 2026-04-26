@@ -10,6 +10,8 @@ Model artifacts (`model.pkl`, `model_features.json`) and demographic data (`zipc
 ### Missing Data Handling
 The API now accepts requests with missing values for any field except `zipcode`. Missing values are filled using a **KNN imputer** (`n_neighbors=5, weights="distance"`) fitted on the King County training data at startup. This approach was selected based on experiments in `notebooks/imputation_experiment.ipynb`, which showed KNN outperforms mean/median imputation on the features most correlated with house price (sqft_living, grade, bathrooms, sqft_above, etc.).
 
+The notebook fits the imputer across all numeric columns in the dataset. In the API we fit only on the 7 house feature columns the endpoint accepts (`bedrooms`, `bathrooms`, `sqft_living`, `sqft_lot`, `floors`, `sqft_above`, `sqft_basement`). The remaining columns in the model (demographics) are always fully populated via the zipcode lookup, so there is nothing to impute for them.
+
 ### Code Quality
 - **Input validation**: zipcode must be a 5-digit string; numeric fields must be non-negative
 - **Error handling**: unknown zipcodes return a `404` with a descriptive message instead of a `500`
