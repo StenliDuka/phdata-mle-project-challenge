@@ -1,8 +1,10 @@
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
+import logging
 import pandas as pd
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -15,6 +17,20 @@ class HomeFeatures(BaseModel):
     sqft_above: Optional[float] = None
     sqft_basement: Optional[float] = None
     zipcode: str
+
+    @field_validator("zipcode")
+    @classmethod
+    def zipcode_must_be_five_digits(cls, v: str) -> str:
+        if not v.isdigit() or len(v) != 5:
+            raise ValueError("zipcode must be a 5-digit string")
+        return v
+
+    @field_validator("bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors", "sqft_above", "sqft_basement")
+    @classmethod
+    def must_be_non_negative(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and v < 0:
+            raise ValueError("value must be non-negative")
+        return v
 
 
 @router.get("/health")
@@ -34,6 +50,10 @@ async def predict(request: Request, home_features: HomeFeatures):
 
     input_data = pd.DataFrame([home_features.model_dump()])
 
+    missing_fields = [f for f, v in home_features.model_dump().items() if v is None and f != "zipcode"]
+    if missing_fields:
+        logger.info("Imputing missing fields for zipcode %s: %s", home_features.zipcode, missing_fields)
+
     # Impute missing house feature values using KNN
     input_data[request.app.state.imputer_features] = request.app.state.imputer.transform(
         input_data[request.app.state.imputer_features]
@@ -43,6 +63,10 @@ async def predict(request: Request, home_features: HomeFeatures):
         demographics["zipcode"] == home_features.zipcode
     ].drop(columns="zipcode").reset_index(drop=True)
 
+    if demographic_info.empty:
+        logger.warning("Zipcode not found: %s", home_features.zipcode)
+        raise HTTPException(status_code=404, detail=f"Zipcode {home_features.zipcode} not found")
+
     # Combine input data with demographic data
     input_data = pd.concat([input_data, demographic_info], axis=1)
 
@@ -51,5 +75,6 @@ async def predict(request: Request, home_features: HomeFeatures):
 
     # Make prediction
     prediction = model.predict(input_data)
+    logger.info("Predicted price for zipcode %s: %.2f", home_features.zipcode, prediction[0])
 
     return {"predicted_price": prediction[0]}

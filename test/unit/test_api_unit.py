@@ -39,3 +39,22 @@ def test_predict_endpoint_missing_zipcode(test_client):
     """Test that omitting zipcode returns a 422 validation error."""
     response = test_client.post("/predict", json={"bedrooms": 3, "sqft_living": 1500.0})
     assert response.status_code == 422
+
+
+def test_predict_endpoint_invalid_zipcode(test_client):
+    """Test that an unknown zipcode returns a 404."""
+    response = test_client.post("/predict", json={"zipcode": "00000"})
+    assert response.status_code == 404
+
+
+def test_predict_endpoint_malformed_zipcode(test_client):
+    """Test that a non-numeric or wrong-length zipcode returns a 422."""
+    for bad_zip in ["9812", "981251", "9812X"]:
+        response = test_client.post("/predict", json={"zipcode": bad_zip})
+        assert response.status_code == 422, f"Expected 422 for zipcode '{bad_zip}'"
+
+
+def test_predict_endpoint_negative_value(test_client):
+    """Test that a negative field value returns a 422."""
+    response = test_client.post("/predict", json={"bedrooms": -1, "zipcode": "98042"})
+    assert response.status_code == 422
