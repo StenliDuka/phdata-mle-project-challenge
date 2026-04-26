@@ -1,7 +1,5 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
-import json
-import pickle
 import pandas as pd
 
 router = APIRouter()
@@ -28,25 +26,19 @@ async def health_check():
 
 
 @router.post("/predict")
-async def predict(home_features: HomeFeatures):
-    # Load the model and features
-    with open("model/model.pkl", "rb") as model_file:
-        model = pickle.load(model_file)
+async def predict(request: Request, home_features: HomeFeatures):
+    model = request.app.state.model
+    model_features = request.app.state.model_features
+    demographics = request.app.state.demographics
 
-    with open("model/model_features.json") as features_file:
-        model_features = json.load(features_file)
-        
-    input_data = pd.DataFrame([home_features.dict()])
+    input_data = pd.DataFrame([home_features.model_dump()])
 
-    # Load demographic data
-    demographics = pd.read_csv("data/zipcode_demographics.csv", dtype={"zipcode": str})
     demographic_info = demographics[
         demographics["zipcode"] == home_features.zipcode
     ].drop(columns="zipcode").reset_index(drop=True)
 
     # Combine input data with demographic data
     input_data = pd.concat([input_data, demographic_info], axis=1)
-    print(input_data)
 
     # Ensure the input data has the correct features
     input_data = input_data[model_features]

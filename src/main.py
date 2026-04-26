@@ -1,8 +1,23 @@
+from contextlib import asynccontextmanager
+import json
+import pickle
+import pandas as pd
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from api.endpoints import router as api_router
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    with open("model/model.pkl", "rb") as f:
+        app.state.model = pickle.load(f)
+    with open("model/model_features.json") as f:
+        app.state.model_features = json.load(f)
+    app.state.demographics = pd.read_csv("data/zipcode_demographics.csv", dtype={"zipcode": str})
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
