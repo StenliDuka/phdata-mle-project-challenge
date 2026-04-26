@@ -7,13 +7,12 @@ import pandas as pd
 from sklearn.impute import KNNImputer
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from api.endpoints import router as api_router
+from api.endpoints import router as api_router, IMPUTER_FEATURES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).parent
-IMPUTER_FEATURES = ["bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors", "sqft_above", "sqft_basement"]
 
 
 @asynccontextmanager
@@ -30,7 +29,6 @@ async def lifespan(app: FastAPI):
     imputer = KNNImputer(n_neighbors=5, weights="distance")
     imputer.fit(training_data[IMPUTER_FEATURES])
     app.state.imputer = imputer
-    app.state.imputer_features = IMPUTER_FEATURES
     logger.info("Startup complete.")
     yield
 

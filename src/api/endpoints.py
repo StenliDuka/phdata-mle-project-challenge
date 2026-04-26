@@ -7,6 +7,8 @@ import pandas as pd
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+IMPUTER_FEATURES = ["bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors", "sqft_above", "sqft_basement"]
+
 
 class HomeFeatures(BaseModel):
     bedrooms: Optional[float] = None
@@ -48,15 +50,16 @@ async def predict(request: Request, home_features: HomeFeatures):
     model_features = request.app.state.model_features
     demographics = request.app.state.demographics
 
-    input_data = pd.DataFrame([home_features.model_dump()])
+    data = home_features.model_dump()
+    input_data = pd.DataFrame([data])
 
-    missing_fields = [f for f, v in home_features.model_dump().items() if v is None and f != "zipcode"]
+    missing_fields = [f for f, v in data.items() if v is None and f != "zipcode"]
     if missing_fields:
         logger.info("Imputing missing fields for zipcode %s: %s", home_features.zipcode, missing_fields)
 
     # Impute missing house feature values using KNN
-    input_data[request.app.state.imputer_features] = request.app.state.imputer.transform(
-        input_data[request.app.state.imputer_features]
+    input_data[IMPUTER_FEATURES] = request.app.state.imputer.transform(
+        input_data[IMPUTER_FEATURES]
     )
 
     demographic_info = demographics[
