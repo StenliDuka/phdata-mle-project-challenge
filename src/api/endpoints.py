@@ -1,18 +1,19 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from typing import Optional
 import pandas as pd
 
 router = APIRouter()
 
 
 class HomeFeatures(BaseModel):
-    bedrooms: int
-    bathrooms: float
-    sqft_living: float
-    sqft_lot: float
-    floors: float
-    sqft_above: float
-    sqft_basement: float
+    bedrooms: Optional[float] = None
+    bathrooms: Optional[float] = None
+    sqft_living: Optional[float] = None
+    sqft_lot: Optional[float] = None
+    floors: Optional[float] = None
+    sqft_above: Optional[float] = None
+    sqft_basement: Optional[float] = None
     zipcode: str
 
 
@@ -32,6 +33,11 @@ async def predict(request: Request, home_features: HomeFeatures):
     demographics = request.app.state.demographics
 
     input_data = pd.DataFrame([home_features.model_dump()])
+
+    # Impute missing house feature values using KNN
+    input_data[request.app.state.imputer_features] = request.app.state.imputer.transform(
+        input_data[request.app.state.imputer_features]
+    )
 
     demographic_info = demographics[
         demographics["zipcode"] == home_features.zipcode

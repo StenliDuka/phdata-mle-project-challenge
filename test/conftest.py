@@ -7,8 +7,9 @@ import os
 @pytest.fixture
 def test_client():
     """Fixture for unit tests using FastAPI TestClient."""
-    from src.main import app
-    return TestClient(app)
+    from main import app
+    with TestClient(app) as client:
+        yield client
 
 
 @pytest.fixture
@@ -33,6 +34,21 @@ def sample_home_features():
         "sqft_lot": 5000.0,
         "floors": 1.0,
         "sqft_above": 1200.0,
+        "sqft_basement": 300.0,
+        "zipcode": "98042"
+    }
+
+
+@pytest.fixture
+def sample_home_features_with_nulls():
+    """Fixture providing sample input with missing values for imputation tests."""
+    return {
+        "bedrooms": 3,
+        "bathrooms": None,
+        "sqft_living": 1500.0,
+        "sqft_lot": None,
+        "floors": 1.0,
+        "sqft_above": None,
         "sqft_basement": 300.0,
         "zipcode": "98042"
     }

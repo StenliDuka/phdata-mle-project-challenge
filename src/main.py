@@ -1,19 +1,31 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 import json
 import pickle
 import pandas as pd
+from sklearn.impute import KNNImputer
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from api.endpoints import router as api_router
 
+BASE_DIR = Path(__file__).parent
+IMPUTER_FEATURES = ["bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors", "sqft_above", "sqft_basement"]
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    with open("model/model.pkl", "rb") as f:
+    with open(BASE_DIR / "model/model.pkl", "rb") as f:
         app.state.model = pickle.load(f)
-    with open("model/model_features.json") as f:
+    with open(BASE_DIR / "model/model_features.json") as f:
         app.state.model_features = json.load(f)
-    app.state.demographics = pd.read_csv("data/zipcode_demographics.csv", dtype={"zipcode": str})
+    app.state.demographics = pd.read_csv(BASE_DIR / "data/zipcode_demographics.csv", dtype={"zipcode": str})
+
+    training_data = pd.read_csv(BASE_DIR / "data/kc_house_data.csv")
+    imputer = KNNImputer(n_neighbors=5, weights="distance")
+    imputer.fit(training_data[IMPUTER_FEATURES])
+    app.state.imputer = imputer
+    app.state.imputer_features = IMPUTER_FEATURES
+
     yield
 
 
