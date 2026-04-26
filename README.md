@@ -2,28 +2,45 @@
 
 This project implements a RESTful API using FastAPI to deploy a machine learning model for predicting home prices based on various features. The model is trained on real estate data and can provide predictions based on user input.
 
+## Improvements
+
+### Performance
+Model artifacts (`model.pkl`, `model_features.json`) and demographic data (`zipcode_demographics.csv`) are loaded once at application startup using FastAPI's lifespan context. Previously these were read from disk on every request, causing significant latency under load.
+
+### Missing Data Handling
+The API now accepts requests with missing values for any field except `zipcode`. Missing values are filled using a **KNN imputer** (`n_neighbors=5, weights="distance"`) fitted on the King County training data at startup. This approach was selected based on experiments in `notebooks/imputation_experiment.ipynb`, which showed KNN outperforms mean/median imputation on the features most correlated with house price (sqft_living, grade, bathrooms, sqft_above, etc.).
+
+### Code Quality
+- **Input validation**: zipcode must be a 5-digit string; numeric fields must be non-negative
+- **Error handling**: unknown zipcodes return a `404` with a descriptive message instead of a `500`
+- **Logging**: startup events, imputation usage, predictions, and warnings are logged
+- **Dockerfile**: removed `--reload` flag (development-only, not appropriate for production)
+
 ## Project Structure
 
 ```
 mle-project-challenge-2026
 ├── src
-│   ├── main.py                # Entry point for the FastAPI application
+│   ├── main.py                # FastAPI app + startup lifespan (loads model, imputer, demographics)
 │   ├── api
-│   │   └── endpoints.py       # API endpoints for predictions
+│   │   └── endpoints.py       # /health and /predict endpoints
 │   ├── model
 │   │   ├── model.pkl          # Serialized machine learning model
 │   │   └── model_features.json # Features required for predictions
 │   ├── data
-│   │   ├── kc_house_data.csv  # Training data for the model
-│   │   ├── zipcode_demographics.csv # Demographic data for predictions
+│   │   ├── kc_house_data.csv  # Training data (used to fit KNN imputer)
+│   │   ├── zipcode_demographics.csv # Demographic data joined by zipcode
 │   │   └── future_unseen_examples.csv # Examples for testing the API
 │   └── utils
 │       └── loader.py          # Utility functions for loading the model
+├── notebooks
+│   └── imputation_experiment.ipynb # DS research comparing imputation methods
 ├── requirements.txt            # Project dependencies
 ├── Dockerfile                  # Docker instructions for deployment
 ├── README.md                   # Project documentation
 └── test
-    └── test_api.py            # Test cases for the API
+    ├── unit/                  # Unit tests using FastAPI TestClient
+    └── integration/           # Integration tests against a running container
 ```
 
 ## Setup Instructions
@@ -38,6 +55,15 @@ mle-project-challenge-2026
 ```bash
 git clone <repository-url>
 cd mle-project-challenge-2026
+```
+
+### Local Development (without Docker)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cd src && uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
 ### Step 2: Generate Model Artifacts (First Time Only)
@@ -96,7 +122,44 @@ docker logs housing-api
 
 ## Usage
 
-To get predictions from the model, send a POST request to the `/predict` endpoint with the required features in JSON format. The API will return the predicted home price along with any additional metadata.
+Send a POST request to `/predict` with home features. All fields except `zipcode` are optional — missing values are imputed using KNN.
+
+**Full request:**
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "bedrooms": 3,
+    "bathrooms": 2.5,
+    "sqft_living": 2000,
+    "sqft_lot": 5000,
+    "floors": 2,
+    "sqft_above": 1500,
+    "sqft_basement": 500,
+    "zipcode": "98125"
+  }'
+```
+
+**Request with missing fields (KNN imputation applied):**
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "bedrooms": 3,
+    "zipcode": "98125"
+  }'
+```
+
+**Response:**
+```json
+{"predicted_price": 518190.0}
+```
+
+**Validation rules:**
+- `zipcode` is required and must be a 5-digit string
+- All other fields are optional; `null` or omitted fields are imputed
+- Numeric fields must be non-negative when provided
+- Unknown zipcodes return a `404`
 
 ## Testing
 
