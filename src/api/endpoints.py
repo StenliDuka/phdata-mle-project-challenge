@@ -10,6 +10,10 @@ router = APIRouter()
 IMPUTER_FEATURES = ["bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors", "sqft_above", "sqft_basement"]
 
 
+class PredictionResponse(BaseModel):
+    predicted_price: float
+
+
 class HomeFeatures(BaseModel):
     bedrooms: Optional[float] = None
     bathrooms: Optional[float] = None
@@ -44,7 +48,7 @@ async def health_check():
     return {"status": "healthy"}
 
 
-@router.post("/predict")
+@router.post("/predict", response_model=PredictionResponse)
 async def predict(request: Request, home_features: HomeFeatures):
     model = request.app.state.model
     model_features = request.app.state.model_features

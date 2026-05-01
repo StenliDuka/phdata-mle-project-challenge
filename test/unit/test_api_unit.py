@@ -1,4 +1,9 @@
+import csv
+from pathlib import Path
+
 import pytest
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "src" / "data"
 
 
 @pytest.mark.unit
@@ -66,3 +71,23 @@ def test_predict_endpoint_negative_value(test_client):
     """Test that a negative field value returns a 422."""
     response = test_client.post("/predict", json={"bedrooms": -1, "zipcode": "98042"})
     assert response.status_code == 422
+
+
+@pytest.mark.unit
+def test_predict_future_unseen_examples(test_client):
+    """Test predictions against the provided future_unseen_examples.csv dataset."""
+    api_fields = ["bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors",
+                  "sqft_above", "sqft_basement", "zipcode"]
+    csv_path = DATA_DIR / "future_unseen_examples.csv"
+    with open(csv_path) as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+
+    assert len(rows) > 0, "future_unseen_examples.csv should not be empty"
+
+    for i, row in enumerate(rows):
+        payload = {k: float(row[k]) if k != "zipcode" else row[k] for k in api_fields}
+        response = test_client.post("/predict", json=payload)
+        assert response.status_code == 200, f"Row {i} failed: {response.json()}"
+        price = response.json()["predicted_price"]
+        assert 10_000 < price < 10_000_000, f"Row {i}: price {price} out of plausible range"
