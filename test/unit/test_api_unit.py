@@ -1,4 +1,5 @@
 import pytest
+from hypothesis import given, settings, HealthCheck, strategies as st
 
 
 @pytest.mark.unit
@@ -66,3 +67,36 @@ def test_predict_endpoint_negative_value(test_client):
     """Test that a negative field value returns a 422."""
     response = test_client.post("/predict", json={"bedrooms": -1, "zipcode": "98042"})
     assert response.status_code == 422
+
+
+def optional(max_value):
+    return st.one_of(st.none(), st.floats(min_value=0, max_value=max_value, allow_nan=False, allow_infinity=False))
+
+
+@pytest.mark.unit
+@given(
+    bedrooms=optional(20),
+    bathrooms=optional(10),
+    sqft_living=optional(15000),
+    sqft_lot=optional(500000),
+    floors=optional(5),
+    sqft_above=optional(15000),
+    sqft_basement=optional(5000),
+)
+@settings(max_examples=50, suppress_health_check=[HealthCheck.function_scoped_fixture])
+def test_predict_never_crashes(test_client, bedrooms, bathrooms, sqft_living,
+                               sqft_lot, floors, sqft_above, sqft_basement):
+    """Property-based test: valid or null inputs should never cause a 500."""
+    payload = {
+        "bedrooms": bedrooms,
+        "bathrooms": bathrooms,
+        "sqft_living": sqft_living,
+        "sqft_lot": sqft_lot,
+        "floors": floors,
+        "sqft_above": sqft_above,
+        "sqft_basement": sqft_basement,
+        "zipcode": "98042",
+    }
+    response = test_client.post("/predict", json=payload)
+    assert response.status_code == 200
+    assert response.json()["predicted_price"] > 0

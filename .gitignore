@@ -10,6 +10,7 @@ test-results/
 .coverage
 htmlcov/
 .pytest_cache/
+.hypothesis/
 
 # OS files
 .DS_Store
