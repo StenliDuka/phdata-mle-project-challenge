@@ -17,6 +17,7 @@ The notebook fits the imputer across all numeric columns in the dataset. In the 
 - **Error handling**: unknown zipcodes return a `404` with a descriptive message instead of a `500`
 - **Logging**: startup events, imputation usage, predictions, and warnings are logged
 - **Dockerfile**: removed `--reload` flag (development-only, not appropriate for production)
+- **CORS**: currently allows all origins (`*`) for development convenience. For production, restrict `allow_origins` in `src/main.py` to trusted domains only
 
 ## Project Structure
 

@@ -21,7 +21,8 @@ def api_base_url():
 @pytest.fixture
 def http_client(api_base_url):
     """Fixture for integration tests using httpx."""
-    return httpx.Client(base_url=api_base_url, timeout=10.0)
+    with httpx.Client(base_url=api_base_url, timeout=10.0) as client:
+        yield client
 
 
 @pytest.fixture

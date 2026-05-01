@@ -1,4 +1,22 @@
+# Python
 __pycache__/
 *.pyc
 *.pyo
+*.egg-info/
 .venv/
+
+# Test artifacts
+test-results/
+.coverage
+htmlcov/
+.pytest_cache/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
