@@ -1,4 +1,5 @@
 import csv
+import time
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,23 @@ def test_predict_endpoint_negative_value(test_client):
     """Test that a negative field value returns a 422."""
     response = test_client.post("/predict", json={"bedrooms": -1, "zipcode": "98042"})
     assert response.status_code == 422
+
+
+@pytest.mark.unit
+def test_predict_response_time(test_client, sample_home_features):
+    """Test that consecutive predictions are fast, confirming resources are preloaded."""
+    # Warm-up request
+    test_client.post("/predict", json=sample_home_features)
+
+    n = 20
+    start = time.perf_counter()
+    for _ in range(n):
+        response = test_client.post("/predict", json=sample_home_features)
+        assert response.status_code == 200
+    elapsed = time.perf_counter() - start
+
+    avg_ms = (elapsed / n) * 1000
+    assert avg_ms < 100, f"Average response time {avg_ms:.1f}ms exceeds 100ms threshold"
 
 
 @pytest.mark.unit
