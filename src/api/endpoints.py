@@ -60,11 +60,9 @@ async def predict(request: Request, home_features: HomeFeatures):
     missing_fields = [f for f, v in data.items() if v is None and f != "zipcode"]
     if missing_fields:
         logger.info("Imputing missing fields for zipcode %s: %s", home_features.zipcode, missing_fields)
-
-    # Impute missing house feature values using KNN
-    input_data[IMPUTER_FEATURES] = request.app.state.imputer.transform(
-        input_data[IMPUTER_FEATURES]
-    )
+        input_data[IMPUTER_FEATURES] = request.app.state.imputer.transform(
+            input_data[IMPUTER_FEATURES]
+        )
 
     demographic_info = demographics[
         demographics["zipcode"] == home_features.zipcode
